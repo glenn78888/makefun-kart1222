@@ -47,7 +47,7 @@ export const CIRCUIT_LIST = [
       { x: -12, y: 0, z: -158 },
     ],
     boostPadFractions: [0.11, 0.37, 0.63, 0.87],
-    itemRowFractions: [0.085, 0.27, 0.51, 0.74, 0.92],
+    itemRowFractions: [0.085, 0.158, 0.32, 0.54, 0.76, 0.92],
     shortcutDefs: [
       {
         id: 'lighthouse-cut',
@@ -316,26 +316,26 @@ function buildScenicProps(def, samples) {
     });
   }
 
-  // Signature landmark for each circuit
+  // Signature landmark for each circuit (placed cleanly off-road beside the shortcut curve)
   if (theme === 'sunspire-coast') {
-    const lhPt = samples[Math.floor(n * 0.21)];
+    const lhPt = samples[Math.floor(n * 0.19)];
     props.push({
       kind: 'lighthouse',
-      x: lhPt.x + lhPt.rx * 32,
+      x: lhPt.x + lhPt.rx * 52,
       y: lhPt.y + 1.5,
-      z: lhPt.z + lhPt.rz * 32,
+      z: lhPt.z + lhPt.rz * 52,
       heading: lhPt.heading,
       side: 1,
       scale: 1.25,
-      segIndex: Math.floor(n * 0.21),
+      segIndex: Math.floor(n * 0.19),
     });
   } else if (theme === 'verdant-mill') {
     const wmPt = samples[Math.floor(n * 0.24)];
     props.push({
       kind: 'windmill',
-      x: wmPt.x + wmPt.rx * 30,
+      x: wmPt.x + wmPt.rx * 44,
       y: wmPt.y + 1.0,
-      z: wmPt.z + wmPt.rz * 30,
+      z: wmPt.z + wmPt.rz * 44,
       heading: wmPt.heading,
       side: 1,
       scale: 1.2,
@@ -345,9 +345,9 @@ function buildScenicProps(def, samples) {
     const archPt = samples[Math.floor(n * 0.22)];
     props.push({
       kind: 'mesa-spire',
-      x: archPt.x - archPt.rx * 34,
+      x: archPt.x - archPt.rx * 44,
       y: archPt.y,
-      z: archPt.z - archPt.rz * 34,
+      z: archPt.z - archPt.rz * 44,
       heading: archPt.heading,
       side: -1,
       scale: 1.3,
@@ -355,12 +355,38 @@ function buildScenicProps(def, samples) {
     });
   }
 
+  // Outer-turn chevron warning boards on sharp corners so racing lines read clearly
+  for (let i = 10; i < n - 10; i += 5) {
+    const pt = samples[i];
+    if (Math.abs(pt.curvature) > 0.13) {
+      const outside = pt.curvature > 0 ? -1 : 1;
+      const dist = halfW + 4.8;
+      props.push({
+        kind: 'chevron-board',
+        x: pt.x + pt.rx * outside * dist,
+        y: pt.y,
+        z: pt.z + pt.rz * outside * dist,
+        heading: pt.heading,
+        side: outside,
+        turnDir: pt.curvature > 0 ? 1 : -1,
+        scale: 1.0,
+        segIndex: i,
+      });
+    }
+  }
+
   // Trees, banners, canyon rocks, and balloons distributed deterministically around the circuit
   for (let i = 0; i < n; i += 4) {
-    if (i < 12 || i > n - 12) continue;
+    if (i < 14 || i > n - 14) continue;
     const pt = samples[i];
     const side = (i / 4) % 2 === 0 ? -1 : 1;
-    const dist = halfW + 14 + ((i * 19) % 18);
+    // Keep inner side clear around shortcut entrances/exits
+    const frac = i / n;
+    const nearShortcut = def.shortcutDefs.some(
+      (sc) => frac >= sc.entryFrac - 0.03 && frac <= sc.exitFrac + 0.03 && side === sc.hintSide,
+    );
+    if (nearShortcut) continue;
+    const dist = halfW + 17 + ((i * 19) % 18);
     const kind =
       theme === 'cinder-mesa'
         ? i % 16 === 0

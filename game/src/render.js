@@ -18,11 +18,11 @@ export function createCameraState() {
 }
 
 export function updateCamera(cam, targetKart, mode, dt, instant = false) {
-  const boostPull = targetKart.boost.intensity * 3.8;
-  const distBack = mode === 'grid' ? 21.5 : mode === 'finish' ? 16.5 : 15.2 + boostPull;
-  const heightAbove = mode === 'grid' ? 8.2 : mode === 'finish' ? 6.6 : 6.4 + targetKart.boost.intensity * 0.5;
-  const desiredYaw = targetKart.heading + targetKart.drift.yawOffset * 0.25;
-  const desiredFov = 1.0 + targetKart.boost.intensity * 0.18;
+  const boostPull = targetKart.boost.intensity * 3.4;
+  const distBack = mode === 'grid' ? 24.5 : mode === 'finish' ? 21.0 : 15.2 + boostPull;
+  const heightAbove = mode === 'grid' ? 7.4 : mode === 'finish' ? 6.8 : 6.2 + targetKart.boost.intensity * 0.45;
+  const desiredYaw = targetKart.heading + targetKart.drift.yawOffset * 0.22;
+  const desiredFov = 1.02 + targetKart.boost.intensity * 0.16;
 
   const desiredX = targetKart.x - Math.sin(desiredYaw) * distBack;
   const desiredZ = targetKart.z - Math.cos(desiredYaw) * distBack;
@@ -34,7 +34,7 @@ export function updateCamera(cam, targetKart, mode, dt, instant = false) {
     cam.z = desiredZ;
     cam.yaw = desiredYaw;
     cam.fov = desiredFov;
-    cam.pitch = mode === 'grid' ? 0.21 : 0.165;
+    cam.pitch = mode === 'grid' ? 0.135 : mode === 'finish' ? 0.13 : 0.155;
     cam.shake = 0;
     return;
   }
@@ -49,7 +49,7 @@ export function updateCamera(cam, targetKart, mode, dt, instant = false) {
   while (dYaw < -Math.PI) dYaw += Math.PI * 2;
   cam.yaw += dYaw * Math.min(1, dt * 8.0);
   cam.fov += (desiredFov - cam.fov) * Math.min(1, dt * 6.0);
-  cam.pitch = mode === 'grid' ? 0.21 : 0.165 - targetKart.boost.intensity * 0.02;
+  cam.pitch = mode === 'grid' ? 0.135 : mode === 'finish' ? 0.13 : 0.155 - targetKart.boost.intensity * 0.018;
   cam.shake = Math.max(0, cam.shake - dt * 4.0);
 }
 
@@ -501,58 +501,59 @@ function drawBoostPadQuad(ctx, proj, pad, time) {
   }
 }
 
-function drawStartFinishGantry(ctx, proj, track, countdown, mode) {
+function drawStartFinishGantry(ctx, proj, track, countdown, mode, time) {
   const pt = track.samples[0];
-  const halfSpan = track.halfWidth + 2.8;
+  const halfSpan = track.halfWidth + 2.6;
   const leftBase = { x: pt.x - pt.rx * halfSpan, y: pt.y, z: pt.z - pt.rz * halfSpan };
   const rightBase = { x: pt.x + pt.rx * halfSpan, y: pt.y, z: pt.z + pt.rz * halfSpan };
 
+  const archH = 10.8;
   const lb = proj.projectWorld(leftBase.x, leftBase.y, leftBase.z);
   const rb = proj.projectWorld(rightBase.x, rightBase.y, rightBase.z);
-  const lt = proj.projectWorld(leftBase.x, leftBase.y + 15.5, leftBase.z);
-  const rt = proj.projectWorld(rightBase.x, rightBase.y + 15.5, rightBase.z);
+  const lt = proj.projectWorld(leftBase.x, leftBase.y + archH, leftBase.z);
+  const rt = proj.projectWorld(rightBase.x, rightBase.y + archH, rightBase.z);
   if (!lb || !rb || !lt || !rt) return;
 
-  const postW = Math.max(4, lb.scale * 1.6);
-  const postWR = Math.max(4, rb.scale * 1.6);
+  const postW = Math.max(4, lb.scale * 1.45);
+  const postWR = Math.max(4, rb.scale * 1.45);
 
-  // Left and right steel truss pillars
-  ctx.fillStyle = '#e2e8f0';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(1.5, lb.scale * 0.18);
-  ctx.beginPath();
-  ctx.moveTo(lb.x - postW * 0.5, lb.y);
-  ctx.lineTo(lb.x + postW * 0.5, lb.y);
-  ctx.lineTo(lt.x + postW * 0.45, lt.y);
-  ctx.lineTo(lt.x - postW * 0.45, lt.y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  // Left and right steel truss pillars with red/white racing stripes
+  for (const [b, t, pw] of [
+    [lb, lt, postW],
+    [rb, rt, postWR],
+  ]) {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = Math.max(1.5, b.scale * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(b.x - pw * 0.5, b.y);
+    ctx.lineTo(b.x + pw * 0.5, b.y);
+    ctx.lineTo(t.x + pw * 0.45, t.y);
+    ctx.lineTo(t.x - pw * 0.45, t.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.beginPath();
-  ctx.moveTo(rb.x - postWR * 0.5, rb.y);
-  ctx.lineTo(rb.x + postWR * 0.5, rb.y);
-  ctx.lineTo(rt.x + postWR * 0.45, rt.y);
-  ctx.lineTo(rt.x - postWR * 0.45, rt.y);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    // Red racing band on each pillar
+    const midY = b.y + (t.y - b.y) * 0.45;
+    ctx.fillStyle = '#e84438';
+    ctx.fillRect(b.x - pw * 0.45, midY - pw * 0.55, pw * 0.9, pw * 1.1);
+  }
 
-  // Overhead banner board
-  const bannerH = Math.max(12, ((lt.scale + rt.scale) * 0.5) * 4.4);
+  // Overhead banner board with checkered border trim
+  const bannerH = Math.max(16, ((lt.scale + rt.scale) * 0.5) * 3.4);
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.moveTo(lt.x - postW * 0.5, lt.y - bannerH * 0.5);
-  ctx.lineTo(rt.x + postWR * 0.5, rt.y - bannerH * 0.5);
-  ctx.lineTo(rt.x + postWR * 0.5, rt.y + bannerH * 0.5);
-  ctx.lineTo(lt.x - postW * 0.5, lt.y + bannerH * 0.5);
+  ctx.moveTo(lt.x - postW * 0.6, lt.y - bannerH * 0.5);
+  ctx.lineTo(rt.x + postWR * 0.6, rt.y - bannerH * 0.5);
+  ctx.lineTo(rt.x + postWR * 0.6, rt.y + bannerH * 0.5);
+  ctx.lineTo(lt.x - postW * 0.6, lt.y + bannerH * 0.5);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = Math.max(2, lt.scale * 0.22);
+  ctx.lineWidth = Math.max(2, lt.scale * 0.2);
   ctx.stroke();
 
-  // Checkered trim strip along bottom of gantry
   const midX = (lt.x + rt.x) * 0.5;
   const midY = (lt.y + rt.y) * 0.5;
   const span = Math.hypot(rt.x - lt.x, rt.y - lt.y);
@@ -561,17 +562,38 @@ function drawStartFinishGantry(ctx, proj, track, countdown, mode) {
     ctx.save();
     ctx.translate(midX, midY);
     ctx.rotate(angle);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `900 ${Math.max(10, Math.min(34, bannerH * 0.52))}px system-ui, -apple-system, sans-serif`;
+
+    // Checkered squares on left & right ends of overhead gantry
+    const sq = Math.max(4, bannerH * 0.24);
+    for (const endSign of [-1, 1]) {
+      const startX = endSign * (span * 0.5 - sq * 3.2);
+      for (let r = 0; r < 4; r += 1) {
+        for (let c = 0; c < 3; c += 1) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#111827';
+          ctx.fillRect(startX + (endSign < 0 ? c * sq : -c * sq - sq), -bannerH * 0.48 + r * sq, sq, sq);
+        }
+      }
+    }
+
+    ctx.fillStyle = mode === 'finish' ? '#fde047' : '#ffffff';
+    ctx.font = `900 ${Math.max(12, Math.min(34, bannerH * 0.56))}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(mode === 'finish' ? 'FINISH' : 'SUNSPIRE GP', 0, -bannerH * 0.06);
+    ctx.fillText(mode === 'finish' ? 'FINISH LINE' : 'SUNSPIRE GP', 0, 0);
 
-    // 3 live starting-grid signal lamps hung under the gantry
-    const lampR = Math.max(3.5, Math.min(11, bannerH * 0.22));
-    const lampY = bannerH * 0.72;
+    // 3 live starting-grid signal lamps mounted cleanly beneath the banner
+    const lampR = Math.max(4, Math.min(11, bannerH * 0.22));
+    const lampY = bannerH * 0.78;
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-lampR * 4.7, lampY - lampR * 1.45, lampR * 9.4, lampR * 2.9, lampR);
+    ctx.fill();
+    ctx.stroke();
+
     for (let i = 0; i < 3; i += 1) {
-      const lx = (i - 1) * lampR * 3.1;
+      const lx = (i - 1) * lampR * 3.0;
       let lampColor = '#334155';
       if (mode === 'grid') {
         if (countdown <= 0) lampColor = '#22c55e';
@@ -579,14 +601,37 @@ function drawStartFinishGantry(ctx, proj, track, countdown, mode) {
       } else if (mode === 'race' || mode === 'finish') {
         lampColor = '#22c55e';
       }
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(lx, lampY, lampR * 1.35, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle = lampColor;
       ctx.beginPath();
       ctx.arc(lx, lampY, lampR, 0, Math.PI * 2);
       ctx.fill();
+      if (lampColor !== '#334155') {
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.arc(lx - lampR * 0.3, lampY - lampR * 0.3, lampR * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Fluttering checkered flags atop both gantry corners
+    const wave = Math.sin(time * 7) * 3;
+    for (const endSign of [-1, 1]) {
+      const fx = endSign * (span * 0.5 + postW * 0.2);
+      const fy = -bannerH * 0.5;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx, fy - bannerH * 0.85);
+      ctx.stroke();
+      const fw = bannerH * 0.62;
+      const fh = bannerH * 0.42;
+      for (let r = 0; r < 2; r += 1) {
+        for (let c = 0; c < 3; c += 1) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#111827';
+          ctx.fillRect(fx + endSign * (c * (fw / 3)) + (endSign < 0 ? -fw / 3 : 0), fy - bannerH * 0.85 + r * (fh / 2) + (c === 2 ? wave * 0.4 : 0), fw / 3, fh / 2);
+        }
+      }
     }
     ctx.restore();
   }
@@ -724,6 +769,26 @@ function drawScenicProp(ctx, proj, prop, time) {
         ctx.fill();
       }
     }
+  } else if (prop.kind === 'chevron-board') {
+    const bw = s * 3.4;
+    const bh = s * 2.1;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-s * 0.22, -bh - s * 1.2, s * 0.44, bh + s * 1.2);
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = Math.max(1, s * 0.12);
+    ctx.fillRect(-bw * 0.5, -bh - s * 1.1, bw, bh);
+    ctx.strokeRect(-bw * 0.5, -bh - s * 1.1, bw, bh);
+    // Bold yellow directional chevron
+    const dir = prop.turnDir || 1;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(-bw * 0.28 * dir, -bh * 0.85 - s * 1.1);
+    ctx.lineTo(bw * 0.28 * dir, -bh * 0.5 - s * 1.1);
+    ctx.lineTo(-bw * 0.28 * dir, -bh * 0.15 - s * 1.1);
+    ctx.lineTo(-bw * 0.02 * dir, -bh * 0.5 - s * 1.1);
+    ctx.closePath();
+    ctx.fill();
   } else if (prop.kind === 'banner') {
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(-s * 0.25, -s * 7.5, s * 0.5, s * 7.5);
@@ -1076,21 +1141,34 @@ function drawKart(ctx, proj, kart, cam, time) {
     }
   }
 
-  // Active drift spark glow right behind rear tires!
+  // Active drift spark glow + crisp electric spark rays right behind rear tires!
   if (kart.drift.active && kart.drift.tier > 0) {
     const tierInfo = getDriftTierInfo(kart.drift.tier);
-    const glowR = s * (0.9 + kart.drift.tier * 0.35);
-    for (const side of [-0.95, 0.95]) {
+    const glowR = s * (0.46 + kart.drift.tier * 0.16);
+    for (const side of [-0.96, 0.96]) {
       const sx = side * w;
-      const sy = -h * 0.22;
+      const sy = -h * 0.18;
       const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.45, tierInfo.color);
+      g.addColorStop(0.5, tierInfo.color);
       g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
       ctx.fill();
+
+      // Sharp radiating electric spark spikes fanning outward
+      ctx.strokeStyle = tierInfo.color;
+      ctx.lineWidth = Math.max(2, s * 0.14);
+      ctx.lineCap = 'round';
+      for (let ray = 0; ray < 5; ray += 1) {
+        const a = (side > 0 ? 0.2 : Math.PI - 0.2) + (ray - 2) * 0.32 + Math.sin(time * 32 + ray) * 0.1;
+        const len = s * (0.65 + kart.drift.tier * 0.32 + (ray % 2) * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(a) * len, sy + Math.sin(a) * len * 0.7);
+        ctx.stroke();
+      }
     }
   }
 
@@ -1108,18 +1186,25 @@ function drawKart(ctx, proj, kart, cam, time) {
   // Exact single-rotation 360-degree spin-out ring & orbiting dizzy stars!
   if (kart.spinTimer > 0) {
     const spinProg = 1 - kart.spinTimer / kart.spinDuration;
+    // Double golden spin motion swirl around chassis
     ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = Math.max(2.5, s * 0.22);
+    ctx.lineWidth = Math.max(3, s * 0.26);
     ctx.beginPath();
-    ctx.ellipse(0, -h * 0.3, s * (2.6 + spinProg * 0.8), s * 0.9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -h * 0.35, s * (2.8 + spinProg * 0.7), s * 1.0, 0, spinProg * 4, spinProg * 4 + Math.PI * 1.55);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, s * 0.16);
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.65, s * (2.3 + spinProg * 0.5), s * 0.78, 0, spinProg * 4 + Math.PI, spinProg * 4 + Math.PI * 2.4);
     ctx.stroke();
 
     // 3 bright golden dizzy stars orbiting above the helmet
     for (let st = 0; st < 3; st += 1) {
       const a = spinProg * Math.PI * 6 + (st * Math.PI * 2) / 3;
-      const sx = Math.cos(a) * s * 1.45;
-      const sy = -h * 2.55 + Math.sin(a) * s * 0.38;
-      drawStar(ctx, sx, sy, Math.max(3, s * 0.42), '#fef08a', '#0f172a');
+      const sx = Math.cos(a) * s * 1.65;
+      const sy = -h * 2.65 + Math.sin(a) * s * 0.42;
+      drawStar(ctx, sx, sy, Math.max(4, s * 0.55), '#fef08a', '#0f172a');
     }
   }
 
@@ -1168,13 +1253,42 @@ function drawParticles(ctx, proj, particles) {
     const sp = proj.projectWorld(p.x, p.y, p.z);
     if (!sp || sp.z > 200) continue;
     const alpha = Math.max(0, p.life / p.maxLife);
-    const r = Math.max(1.8, sp.scale * p.size * 0.22 * (0.4 + alpha * 0.7));
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
-    ctx.fill();
+    if (p.kind === 'spark') {
+      // Needle-sharp glowing drift spark streak!
+      const tail = proj.projectWorld(p.x - p.vx * 0.045, p.y - p.vy * 0.045, p.z - p.vz * 0.045);
+      if (tail) {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(2.2, sp.scale * 0.16 * p.size);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(tail.x, tail.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, Math.max(1.6, sp.scale * 0.11 * p.size), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'flame') {
+      // Sleek luminous boost jet diamond/plume instead of flat circles
+      const r = Math.max(2.2, sp.scale * p.size * 0.18 * (0.35 + alpha * 0.65));
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, r * 0.72, r * 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, r * 0.36, r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const r = Math.max(2.0, sp.scale * p.size * 0.2 * (0.4 + alpha * 0.6));
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
@@ -1230,7 +1344,7 @@ export function renderWorld(ctx, world, width, height) {
   const gantryPt = track.samples[0];
   const gantryCam = proj.toCam(gantryPt.x, gantryPt.y + 4, gantryPt.z);
   if (gantryCam.z > Z_NEAR && gantryCam.z < MAX_DRAW_DIST) {
-    queue.push({ depth: gantryCam.z, draw: () => drawStartFinishGantry(ctx, proj, track, countdown, mode) });
+    queue.push({ depth: gantryCam.z, draw: () => drawStartFinishGantry(ctx, proj, track, countdown, mode, time) });
   }
 
   // Scenic props

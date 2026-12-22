@@ -23,22 +23,23 @@ export function recordFinish(finishState, kart, allKarts, rng) {
 }
 
 export function buildResultsTable(karts) {
-  return [...karts]
-    .sort((a, b) => a.place - b.place)
-    .map((k) => ({
-      id: k.id,
-      name: k.name,
-      number: k.number,
-      place: k.place,
-      isPlayer: k.isPlayer,
-      color: k.colors.body,
-      finished: k.finished,
-      finishTime: k.finishTime,
-      bestLapTime: Number.isFinite(k.bestLapTime) ? k.bestLapTime : 0,
-      driftBoosts: k.driftBoosts,
-      shortcutsTaken: k.shortcutsTaken,
-      hitsLanded: k.hitsLanded,
-    }));
+  const ordered = [...karts].sort((a, b) => a.place - b.place);
+  const leaderProg = ordered[0]?.totalProgress ?? 0;
+  return ordered.map((k) => ({
+    id: k.id,
+    name: k.name,
+    number: k.number,
+    place: k.place,
+    isPlayer: k.isPlayer,
+    color: k.colors.body,
+    finished: k.finished,
+    finishTime: k.finishTime,
+    gapMeters: Math.max(0, leaderProg - k.totalProgress),
+    bestLapTime: Number.isFinite(k.bestLapTime) ? k.bestLapTime : 0,
+    driftBoosts: k.driftBoosts,
+    shortcutsTaken: k.shortcutsTaken,
+    hitsLanded: k.hitsLanded,
+  }));
 }
 
 export function spawnConfettiBurst(finishState, kart, rng) {
